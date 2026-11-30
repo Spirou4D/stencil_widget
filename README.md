@@ -42,7 +42,9 @@ Mask Texture Painting Slot => Shift + Alt + Q
 
 BUT if you a new one run the widget, his position and setups stay always, no change!
 
-# Options: #11 button i.e.  "Scale intuitive mode":
+# Button #11 :  "Scale intuitive mode":
+
+<img alt="11" src="icons/11.png" >
 You can draw two lines one after the other with two clicks and slides: 
 - RED: the first for the size you want.
 - BLUE: the second for the size you have.
