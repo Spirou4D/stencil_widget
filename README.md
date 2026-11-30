@@ -46,9 +46,12 @@ BUT if you a new one run the widget, his position and setups stay always, no cha
 
 <img alt="11" src="icons/11.png" >
 You can draw two lines one after the other with two clicks and slides: 
+
 - RED: the first for the size you want.
+
 - BLUE: the second for the size you have.
-And the widget change automatiquely the texture scale.
+
+And the widget calculate and change automatiquely the texture scale.
 
 # Remark: 
 This new mask stencil use is usable for Paint, Vertex-Paint and Sculpt mode.
