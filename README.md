@@ -1,10 +1,5 @@
 # Stencil Widget
-Blender 2.77+ -> 2.79a release for Texture stencil and Mask stencil too.
-
-![Légende](http://lisiere.free.fr/download/2020-02-05_180154.jpg)
-
-# Download:
-Last Blender 2,77+ [ `v=1.20`] (https://github.com/Spirou4D/stencil_widget/blob/master/download/stencil_widget.zip)
+Blender 2.77+ -> 2.79a -> 5.3.0 release for Texture stencil and Mask stencil too
 
 # Addon explanations:
 
