@@ -1,6 +1,7 @@
 # Stencil Widget
-Blender 2.77+ -> 2.79a -> 5.3.0 release for Texture stencil and Mask stencil too
+Blender v5.3.0 release for Texture stencil and Mask stencil too
 
+<img alt="view" src="pictures/image_2026-11-30_182331293.png" >
 # Addon explanations:
 
 This addon is the original work of kgeogeo. this tool is used to manipulate textures and now masks when you paint with paint brushes (or sculpt brushes too).
