@@ -1,0 +1,23 @@
+schema_version = "1.0.0"
+
+id = "stencil_widget"
+version = "2.1.1"
+name = "Stencil Widget"
+tagline = "Widget to move, rotate and scale the brush stencil"
+maintainer = "Patrick"
+type = "add-on"
+
+# Original authors: kgeogeo, Spirou4D
+website = "https://github.com/Spirou4D/stencil_widget"
+
+tags = ["Paint"]
+
+blender_version_min = "4.2.0"
+
+license = [
+  "SPDX:GPL-3.0-or-later",
+]
+
+[build]
+paths_exclude_pattern = [
+]
