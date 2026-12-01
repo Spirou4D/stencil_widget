@@ -1,13 +1,17 @@
-import bpy, bgl, blf, sys, os
+import bpy, blf, sys, os, gpu
+from . import widget_draw
+from mathutils import Vector
+
+def keep_z(v, z):
+    """Vecteur 2D -> 3D en conservant la composante Z donnee (to_3d() la mettait a 0)."""
+    return Vector((v.x, v.y, z))
 from math import *
 from mathutils import *
+from bpy.types import Operator
 
 ###########################################  Parametres   ####################################################
-# widget Rosace drawing
-tab_size = [15,100,135] # diametres
-tab_nb_seg = [16,4]     # nbre de segments ?
-nb_part = 11            # nbre de boutons
-ec = 3                  # ?
+# Dessin de la rosace
+from .widget_draw import tab_size, tab_nb_seg, nb_part, ec
 # touches chiffres [ 0 1 2 3 4 5 6 7 8 9 . ]
 key_list = ['NUMPAD_0', 'NUMPAD_1', 'NUMPAD_2', 'NUMPAD_3', 'NUMPAD_4', 'NUMPAD_5', 'NUMPAD_6', 'NUMPAD_7', 'NUMPAD_8', 'NUMPAD_9', 'NUMPAD_PERIOD', 'PERIOD']
 # touches signe [ - ]
@@ -16,144 +20,7 @@ mask_tab_first_time = []
 
 ######################################## display information in mask_Widget ########################################
 def draw_callback_px(self, context):
-
-    #Init
-    bgl.glEnable(bgl.GL_BLEND)
-    bgl.glColor4f(1.0, 1.0, 1.0, 1.0)
-
-    if not self.intuitive_scale:
-        #manipulator
-        bgl.glPushMatrix()
-        bgl.glEnable(bgl.GL_LINE_SMOOTH)
-        bgl.glTranslatef(self.center.x,self.center.y,0)
-        bgl.glRotatef(degrees(self.draw_angle),0,0,1)
-
-        bgl.glPointSize(2)
-        bgl.glBegin(bgl.GL_POINTS)
-        bgl.glVertex2f(0,0)
-        bgl.glEnd()
-        bgl.glPointSize(1)
-
-        c = []
-        s = []
-        for i in range(tab_nb_seg[0]):
-            c.append(cos(i*pi/(tab_nb_seg[0]/2)))
-            s.append(sin(i*pi/(tab_nb_seg[0]/2)))
-
-        bgl.glColor4f(1.0, 1.0, 1.0, 1.0)
-
-        bgl.glBegin(bgl.GL_LINE_LOOP)
-        for i in range(tab_nb_seg[0]):
-            bgl.glVertex2f(tab_size[0]*c[i], tab_size[0]*s[i])
-        bgl.glEnd()
-
-        c = []
-        s = []
-
-        for i in range(tab_nb_seg[1]+1):
-            c.append(cos(i*(pi/((nb_part) * tab_nb_seg[1]/2) - radians(ec)/2) + pi/2 + radians(ec)))
-            s.append(sin(i*(pi/((nb_part) * tab_nb_seg[1]/2) - radians(ec)/2) + pi/2 + radians(ec)))
-
-        bgl.glColor4f(1.0, 1.0, 1.0, 1.0)
-
-        for i in range(nb_part):
-
-            bgl.glPushMatrix()
-            bgl.glRotatef(i*360/nb_part,0,0,1)
-            bgl.glBegin(bgl.GL_LINE_STRIP)
-            for j in range(tab_nb_seg[1]+1):
-                bgl.glVertex2f(tab_size[1]*c[j], tab_size[1]*s[j])
-            bgl.glEnd()
-            bgl.glBegin(bgl.GL_LINE_STRIP)
-            for j in range(tab_nb_seg[1]+1):
-                bgl.glVertex2f(tab_size[2]*c[j], tab_size[2]*s[j])
-            bgl.glEnd()
-            bgl.glPopMatrix()
-
-            bgl.glPushMatrix()
-            bgl.glRotatef(i*360/nb_part - ec,0,0,1)
-            bgl.glBegin(bgl.GL_LINES)
-            bgl.glVertex2f(0,tab_size[1])
-            bgl.glVertex2f(0,tab_size[2])
-            bgl.glEnd()
-            bgl.glPopMatrix()
-            bgl.glPushMatrix()
-            bgl.glRotatef(i*360/nb_part + ec,0,0,1)
-            bgl.glBegin(bgl.GL_LINES)
-            bgl.glVertex2f(0,tab_size[1])
-            bgl.glVertex2f(0,tab_size[2])
-            bgl.glEnd()
-            bgl.glPopMatrix()
-
-        bgl.glDisable(bgl.GL_LINE_SMOOTH)
-
-        bgl.glEnable(bgl.GL_TEXTURE_2D)
-        for i in range(nb_part):
-            img = bpy.data.images[self.icons[i]]
-            img.gl_load(bgl.GL_NEAREST, bgl.GL_NEAREST)
-            # 2.77 API change
-            if bpy.app.version >= (2, 77, 0):
-                texture1 = img.bindcode[0]
-            else:
-                texture1 = img.bindcode
-            bgl.glBindTexture(bgl.GL_TEXTURE_2D, texture1);
-            bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_MAG_FILTER, bgl.GL_LINEAR)
-            bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_MIN_FILTER, bgl.GL_LINEAR)
-
-            bgl.glPushMatrix()
-            bgl.glRotatef(-360/(2*nb_part) - i*360/nb_part,0,0,1)
-            bgl.glTranslatef(0, (tab_size[1] + tab_size[2])/2,0)
-            bgl.glBegin(bgl.GL_QUADS)
-            bgl.glTexCoord2d(0,0)
-            bgl.glVertex2f(-15, -15)
-            bgl.glTexCoord2d(0,1)
-            bgl.glVertex2f(-15, 15)
-            bgl.glTexCoord2d(1,1)
-            bgl.glVertex2f(15, 15)
-            bgl.glTexCoord2d(1,0)
-            bgl.glVertex2f(15, -15)
-            bgl.glEnd()
-            bgl.glPopMatrix()
-        bgl.glDisable(bgl.GL_TEXTURE_2D)
-        bgl.glPopMatrix()
-
-        if self.draw_angle != 0:
-            font_id = 0
-            blf.size(font_id, 20, 72)
-            blf.position(font_id, self.center.x - blf.dimensions(font_id,self.bfl_print[0])[0]/2, self.center.y + 5 + tab_size[0], 0)
-            blf.draw(font_id, self.bfl_print[0])
-            blf.position(font_id, self.center.x - blf.dimensions(font_id,self.bfl_print[1])[0]/2, self.center.y - 5 - tab_size[0]-blf.dimensions(font_id,self.bfl_print[1])[1], 0)
-            blf.draw(font_id, self.bfl_print[1])
-    else:
-        bgl.glEnable(bgl.GL_POINT_SMOOTH)
-        bgl.glPointSize(5)
-        if len(self.tab_point) >=2:
-            bgl.glColor4f(1.0, 0.0, 0.0, 1.0)
-            bgl.glBegin(bgl.GL_POINTS)
-            bgl.glVertex2f(self.tab_point[0].x, self.tab_point[0].y)
-            bgl.glVertex2f(self.tab_point[1].x, self.tab_point[1].y)
-            bgl.glEnd()
-            bgl.glBegin(bgl.GL_LINES)
-            bgl.glVertex2f(self.tab_point[0].x, self.tab_point[0].y)
-            bgl.glVertex2f(self.tab_point[1].x, self.tab_point[1].y)
-            bgl.glEnd()
-        if len(self.tab_point) == 4:
-            bgl.glColor4f(0.0, 0.0, 1.0, 1.0)
-            bgl.glBegin(bgl.GL_POINTS)
-            bgl.glVertex2f(self.tab_point[2].x, self.tab_point[2].y)
-            bgl.glVertex2f(self.tab_point[3].x, self.tab_point[3].y)
-            bgl.glEnd()
-            bgl.glBegin(bgl.GL_LINES)
-            bgl.glVertex2f(self.tab_point[2].x, self.tab_point[2].y)
-            bgl.glVertex2f(self.tab_point[3].x, self.tab_point[3].y)
-            bgl.glEnd()
-
-    #reinit value
-    bgl.glDisable(bgl.GL_POINT_SMOOTH)
-    bgl.glPointSize(1)
-    bgl.glLineWidth(1)
-    bgl.glDisable(bgl.GL_BLEND)
-    bgl.glColor4f(0.0, 0.0, 0.0, 1.0)
+    widget_draw.draw_callback(self, "mask")
 
 ##############################################   Action mask_widget #######################################################
 def mask_widget_action(self, context, event, brush):
@@ -211,7 +78,7 @@ def mask_widget_action(self, context, event, brush):
         if self.part == 6:
             brush.mask_texture_slot.scale =  Vector((brush.mask_texture_slot.scale.x, brush.mask_texture_slot.scale.y*(1+man_angle), 1.0))
 
-        brush.mask_texture_slot.scale = clamp_v(0.1,brush.mask_texture_slot.scale,100).to_3d()
+        brush.mask_texture_slot.scale = keep_z(clamp_v(0.1,brush.mask_texture_slot.scale,100), brush.mask_texture_slot.scale.z)
 
         # Offset UV texture
         if self.part == 7:
@@ -221,10 +88,11 @@ def mask_widget_action(self, context, event, brush):
 
         brush.mask_texture_slot.offset = clamp_v(-10,brush.mask_texture_slot.offset,10).to_3d()
 
-        # Opacity change between 0 and 50%
+        # Opacity change between 0 and 99%
         if self.part == 9:
-            brush.mask_overlay_alpha -= degrees(man_angle)
-            brush.mask_overlay_alpha = clamp(0, brush.mask_overlay_alpha, 50)
+            self.alpha_acc = max(0.0, min(99.0, getattr(self, 'alpha_acc', float(brush.mask_overlay_alpha)) - degrees(man_angle)))
+            brush.mask_overlay_alpha = int(round(self.alpha_acc))   # propriete entiere depuis Blender 5.x
+            brush.mask_overlay_alpha = int(round(clamp(0, brush.mask_overlay_alpha, 99)))
 
         # Display info in the widget center
         mask_print_action_value(self, context, brush)
@@ -247,6 +115,7 @@ def mask_widget_action_numpad(self, context, event, brush):
             self.init_uvscale = brush.mask_texture_slot.scale.copy()
             self.uvoffset = brush.mask_texture_slot.offset.copy()
             self.alpha = brush.mask_overlay_alpha
+            self.alpha_acc = float(brush.mask_overlay_alpha)
 
         self.draw_angle = 0.00001
 
@@ -272,7 +141,7 @@ def mask_widget_action_numpad(self, context, event, brush):
         if self.part == 6:
             brush.mask_texture_slot.scale =  Vector((self.init_uvscale.x, self.init_uvscale.y*float(self.key_val), 1.0))
 
-        brush.mask_texture_slot.scale = clamp_v(0.1,brush.mask_texture_slot.scale,100).to_3d()
+        brush.mask_texture_slot.scale = keep_z(clamp_v(0.1,brush.mask_texture_slot.scale,100), brush.mask_texture_slot.scale.z)
 
         if self.part == 7:
             brush.mask_texture_slot.offset = self.uvoffset + Vector((float(self.key_val), 0, 0.0))
@@ -282,8 +151,8 @@ def mask_widget_action_numpad(self, context, event, brush):
         brush.mask_texture_slot.offset = clamp_v(-10,brush.mask_texture_slot.offset,10).to_3d()
 
         if self.part == 9: #Opacity
-            brush.mask_overlay_alpha = self.alpha + float(self.key_val)
-            brush.mask_overlay_alpha = clamp(0, brush.mask_overlay_alpha, 50)
+            brush.mask_overlay_alpha = int(round(self.alpha + float(self.key_val)))
+            brush.mask_overlay_alpha = int(round(clamp(0, brush.mask_overlay_alpha, 50)))
 
         mask_print_action_value(self, context, brush)
 
@@ -356,13 +225,13 @@ def mask_print_action_value(self, context, brush):
 
 
 ######################################  Usefull Function   #####################################################
-def rotate_point(p, angle):
+def rotate_point(p, angle): # tourner d'un angle
     s = sin(radians(angle));
     c = cos(radians(angle));
     v = Vector((p.x * c - p.y * s, p.x * s + p.y * c))
     return v
 
-def find_part(self):
+def find_part(self): # trouver le bouton
     up_vec = Vector((0,1))
     init_vec = self.first_mouse - self.center
     part = degrees(up_vec.angle_signed(init_vec))/(360/nb_part)
@@ -375,39 +244,14 @@ def find_part(self):
 
 
 def load_icon():
-    tmp_path = ''
-
-    for path in sys.path:
-        if path.endswith("addons"):
-            if path.count('/') > 0:
-                slash = '/'
-            else:
-                slash = '\\'
-            path = path + slash + "stencil_widget" + slash
-            if os.path.exists(path):
-                tmp_path = path
-
-    icons = []
-    if tmp_path:
-        path = tmp_path + slash + "icons" + slash
-        for i in range(1, nb_part+1):
-            try:
-                #print(path + str(i) + ".png")
-                bpy.data.images.load(path + str(i) + ".png")
-                icons.append(str(i) + ".png")
-            except:
-                print('Erreur Icons')
-    else:
-        print("Don't find the icons")
-
-    return icons
+    """Charge les icones des boutons. Renvoie (images, textures)."""
+    return widget_draw.load_icons()
 
 def remove_icon(icons):
-        for img in icons:
-            bpy.data.images[img].user_clear()
-            bpy.data.images.remove(bpy.data.images[img])
+    widget_draw.free_icons(icons)
 
-def func_key_val(self, context, event):
+
+def func_key_val(self, context, event): # usage du clavier numerique avec le stencil_widget
     if event.type in  key_list:
         if event.type in ['NUMPAD_PERIOD', 'PERIOD']:
             c = '.' if self.key_val.count('.') == 0 else ''
@@ -418,7 +262,7 @@ def func_key_val(self, context, event):
     if event.type in key_sign:
         self.key_val = self.key_val.replace('+','-') if self.key_val[0] == '+' else self.key_val.replace('-','+')
 
-def find_brush(context):
+def find_brush(context): # retourne la brosse de masque (object)
     tool_settings = context.tool_settings
     if context.mode == 'SCULPT':
         return tool_settings.sculpt.brush
@@ -429,38 +273,40 @@ def find_brush(context):
     else:
         return None
 
-def clamp(minimum, x, maximum):
+def clamp(minimum, x, maximum): # clamper un nombre
     return max(minimum, min(x, maximum))
 
-def clamp_v(minimum, v, maximum):
+def clamp_v(minimum, v, maximum): # clamper un vecteur
     return Vector((clamp(minimum, v.x, maximum), clamp(minimum, v.y, maximum)))
 
 def mul_v2v2(v1,v2):                  # multiplication de vecteurs
     return Vector((v1.x * v2.x, v1.y * v2.y))
 
-def div_v2v2(v1,v2):                  # divisin de vecteurs
+def div_v2v2(v1,v2):                  # division de vecteurs
     return Vector((v1.x / v2.x, v1.y / v2.y))
 
 
 #####################################################   Main Class #########################################################################################"
-class MaskStencilWidget(bpy.types.Operator):
+class MaskStencilWidget(Operator):
     bl_idname = "brush.mask_stencil_widget"
     bl_label = "Mask Stencil Widget"
 
-    _handle_draw = None
-    lmb = False
+    _handle_draw = None # reset de la fonction draw modal
+    lmb = False # reset du clic gauche
 
-    center_dist = 0
-    draw_angle = 0
-    value = []
-    img_size = Vector((256,256))
-    scale = Vector((1,1))
+    center_dist = 0 # distance au centre
+    draw_angle = 0 # angle de dessin
+    value = [] # ?
+    img_size = Vector((256,256)) # taille des images Stencil => 256 x 256 px
+    scale = Vector((1,1)) # echelle de la rosace
 
-    center = Vector((-1,-1))
-    origine = Vector((0,0))
+    center = Vector((-1,-1)) # # centre du masque en stencil
+    origine = Vector((0,0)) # origine du widget
 
-    icons = []
-    tab_point = []
+    icons = [] # liste des icones
+    icon_textures = [] # textures GPU des icones
+    bfl_print = ['', ''] # texte affiche au centre pendant l'action
+    tab_point = [] # liste des points des boutons
 
     key_val = '+0'
     first_key_val = True
@@ -469,22 +315,41 @@ class MaskStencilWidget(bpy.types.Operator):
     @classmethod
     def poll(cls, context):
         brush = find_brush(context)
-        return context.region.type == 'WINDOW' and brush.mask_texture_slot.texture
+        return (brush is not None and context.region is not None
+                and context.region.type == 'WINDOW' and brush.mask_texture_slot.texture is not None)
 
 
     def modal(self, context, event):
-        # to print the widget in the window
-        context.area.tag_redraw()
+        try:
+            return MaskStencilWidget._modal(self, context, event)
+        except Exception:
+            # Une erreur ne doit jamais laisser un dessin orphelin : on nettoie et on annule.
+            import traceback
+            traceback.print_exc()
+            widget_draw.remove_handle("mask")
+            try:
+                self.icon_textures = []
+                remove_icon(self.icons)
+            except Exception:
+                pass
+            if context.area:
+                context.area.tag_redraw()
+            return {'CANCELLED'}
+
+    def _modal(self, context, event):
+        # pour dessiner le widget dans la fenêtre 3D
+        if context.area:
+            context.area.tag_redraw()
         brush = find_brush(context)
         exit = False
 
-        # Use mouse move mode
+        # Utilisation du mode "Mouse-Move"
         if not self.intuitive_scale:
             if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
                 self.first_mouse = Vector((event.mouse_region_x,event.mouse_region_y))
                 self.center_dist = (self.first_mouse - self.center).length
 
-                if self.center_dist > tab_size[2] + 10:  # hors du widget => fermeture
+                if self.center_dist > tab_size[2] + 10:  # hors des limites du widget = fin du widget
                     exit = True
 
                 self.part = find_part(self)
@@ -499,11 +364,11 @@ class MaskStencilWidget(bpy.types.Operator):
             if event.type == 'MOUSEMOVE' and self.lmb:
                 mask_widget_action(self, context, event, brush)
 
-            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
-                self.draw_angle = 0   # reinitit l'angle de rotation du widget
-                self.lmb = False
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE': # lacher le clic du bouton gauche de la souris
+                self.draw_angle = 0   # re-initialisation de l'angle de rotation du widget
+                self.lmb = False # variable de clic gauche remise à zéro
 
-            #input value
+            # valeur d'entrée
             if event.type in (key_list + key_sign) and event.value == 'PRESS':
                 mask_widget_action_numpad(self, context, event, brush)
 
@@ -512,11 +377,11 @@ class MaskStencilWidget(bpy.types.Operator):
                 self.draw_angle = 0
                 self.first_key_val = True
 
-            #reinit the value
+            #re-initialisation de la valeur
             if event.type == 'C' and event.value == 'PRESS':
                 mask_clear_value(self, context, event, brush)
 
-        else: # Use of the widget buttons
+        else: # Utilisation des boutons du widget
             if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
                 self.lmb = True
                 self.tab_point.append(Vector((event.mouse_region_x,event.mouse_region_y)))
@@ -533,8 +398,9 @@ class MaskStencilWidget(bpy.types.Operator):
                 if len(self.tab_point) >= 4:
                     v1 = self.tab_point[1] - self.tab_point[0]
                     v2 = self.tab_point[3] - self.tab_point[2]
-                    if v2.x != 0:
-                        propx = 0 if v2.x == 0 else  v1.x/v2.x     #warning zero division!
+
+                    if v2.x != 0: # Attention: division par zéro!
+                        propx = 0 if v2.x == 0 else  v1.x/v2.x
                         self.scale *= abs(propx)
                         brush.mask_stencil_dimension *= abs(propx)
                         self.tab_point = []
@@ -553,18 +419,18 @@ class MaskStencilWidget(bpy.types.Operator):
                     mask_tab_first_time[i][1] = Vector((brush.mask_stencil_pos.x,brush.mask_stencil_pos.y)) - self.center
                     mask_tab_first_time[i][2] = degrees(brush.mask_texture_slot.angle)
                     mask_tab_first_time[i][3] = self.scale
+            self.icon_textures = []
             remove_icon(self.icons)
             self.tab_point = []
-            bpy.types.SpaceView3D.draw_handler_remove(self._handle_draw, 'WINDOW')
+            widget_draw.remove_handle("mask")
             ret = 'FINISHED'
 
         return {ret}
 
 
-    def invoke(self, context, event):
-        # execute action during the modal
+    def invoke(self, context, event):  # execute l'action pendant le modal
         brush = find_brush(context)
-        brush.mask_overlay_alpha = clamp(0, brush.mask_overlay_alpha, 50)
+        brush.mask_overlay_alpha = int(round(clamp(0, brush.mask_overlay_alpha, 50)))
 
         try:
             ratio = brush.mask_texture_slot.texture.image.size[1]/brush.mask_texture_slot.texture.image.size[0]
@@ -582,17 +448,18 @@ class MaskStencilWidget(bpy.types.Operator):
                 first_time = False
 
         if first_time:
-            self.center = Vector((brush.mask_stencil_pos.x,brush.mask_stencil_pos.y))   # Mask stencil center
-            self.origine =  Vector((0,0))  # origine of the mask widget
+            self.center = Vector((brush.mask_stencil_pos.x,brush.mask_stencil_pos.y))   # centre du masque en stencil
+            self.origine =  Vector((0,0))  # origine du widget de masque
             mask_tab_first_time.append([brush, Vector((brush.mask_stencil_pos.x,brush.mask_stencil_pos.y)), degrees(brush.mask_texture_slot.angle), self.scale])
         else:
             self.origine = div_v2v2(rotate_point(Vector((brush.mask_stencil_pos.x, brush.mask_stencil_pos.y)) - self.center, -degrees(brush.mask_texture_slot.angle)), self.scale)
 
-        self.icons = load_icon()
-        self.tab_point = []
+        self.icons, self.icon_textures = load_icon()
+        widget_draw.set_icons("mask", self.icons) # charger les icones des boutons
+        self.tab_point = [] # charger les points des boutons
 
         args = (self, context)
-        self._handle_draw = bpy.types.SpaceView3D.draw_handler_add(draw_callback_px, args, 'WINDOW', 'POST_PIXEL')
+        self._handle_draw = widget_draw.add_handle("mask", draw_callback_px, args) # ajout de la fonction modal à la vue 3D
         context.window_manager.modal_handler_add(self)
 
         return {'RUNNING_MODAL'}
