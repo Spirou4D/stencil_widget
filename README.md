@@ -25,7 +25,7 @@ You can with buttons and/or numeric keyboard:
 
 9- offset texture V
 
-10- change opacity between 50% to 0.
+10- change opacity between 0 to 99% (start at 50%).
 
 11- scale precisely with two mesurements on your texture and object.
 
