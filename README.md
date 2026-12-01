@@ -6,17 +6,17 @@ Blender v5.3.0 release for Texture stencil and Mask stencil too
 
 This addon is the original work of kgeogeo. this tool is used to manipulate textures and now masks when you paint with paint brushes (or sculpt brushes too).
 You can with buttons and/or numeric keyboard:
-- rotate
-- scale stencil XY
-- scale X
-- scale Y
-- scale texture UV
-- scale U
-- scale V
-- offset texture U
-- offset texture V
-- change opacity between 50% to 0.
-- scale precisely with two mesurements on your texture and object.
+1- rotate
+2- scale stencil XY
+3- scale X
+4- scale Y
+5- scale texture UV
+6- scale U
+7- scale V
+8- offset texture U
+9- offset texture V
+10- change opacity between 50% to 0.
+11- scale precisely with two mesurements on your texture and object.
 
 # Shortcuts:
 Select your texture to:
