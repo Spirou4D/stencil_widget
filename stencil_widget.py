@@ -1,179 +1,47 @@
-import bpy, bgl, blf, sys, os
+import bpy, blf, sys, os, gpu
+from . import widget_draw
+from mathutils import Vector
+
+def keep_z(v, z):
+    """Vecteur 2D -> 3D en conservant la composante Z donnee (to_3d() la mettait a 0)."""
+    return Vector((v.x, v.y, z))
 from math import *
 from mathutils import *
+from bpy.types import Operator, SpaceView3D
+########################## Parameters  ########################################
+SEP = os.sep
+from .widget_draw import tab_size, tab_nb_seg, nb_part, ec
 
-############################################## Parameters  ####################################################
-tab_size = [15,100,135]
-tab_nb_seg = [16,4]
-nb_part = 11
-ec = 3
-
-key_list = ['NUMPAD_0', 'NUMPAD_1', 'NUMPAD_2', 'NUMPAD_3', 'NUMPAD_4', 'NUMPAD_5', 'NUMPAD_6', 'NUMPAD_7', 'NUMPAD_8', 'NUMPAD_9', 'NUMPAD_PERIOD', 'PERIOD']
+key_list = ['NUMPAD_0', 'NUMPAD_1', 'NUMPAD_2', 'NUMPAD_3', 'NUMPAD_4', \
+            'NUMPAD_5', 'NUMPAD_6', 'NUMPAD_7', 'NUMPAD_8', 'NUMPAD_9', \
+            'NUMPAD_PERIOD', 'PERIOD']
 key_sign = ['NUMPAD_MINUS', 'MINUS']
 tab_first_time = []
 
-############################################## Widget drawing  #################################################
+######################## Dessin du widget #####################################
 def draw_callback_px(self, context):
+    widget_draw.draw_callback(self, "stencil")
 
-    #Init
-    bgl.glEnable(bgl.GL_BLEND)
-    bgl.glColor4f(1.0, 1.0, 1.0, 1.0)
-
-    if not self.intuitive_scale:
-        #manipulator
-        bgl.glPushMatrix()
-        bgl.glEnable(bgl.GL_LINE_SMOOTH)
-        bgl.glTranslatef(self.center.x,self.center.y,0)
-        bgl.glRotatef(degrees(self.draw_angle),0,0,1)
-
-        bgl.glPointSize(2)
-        bgl.glBegin(bgl.GL_POINTS)
-        bgl.glVertex2f(0,0)
-        bgl.glEnd()
-        bgl.glPointSize(1)
-
-        c = []
-        s = []
-        for i in range(tab_nb_seg[0]):
-            c.append(cos(i*pi/(tab_nb_seg[0]/2)))
-            s.append(sin(i*pi/(tab_nb_seg[0]/2)))
-
-        bgl.glColor4f(1.0, 1.0, 1.0, 1.0)
-
-        bgl.glBegin(bgl.GL_LINE_LOOP)
-        for i in range(tab_nb_seg[0]):
-            bgl.glVertex2f(tab_size[0]*c[i], tab_size[0]*s[i])
-        bgl.glEnd()
-
-        c = []
-        s = []
-
-        for i in range(tab_nb_seg[1]+1):
-            c.append(cos(i*(pi/((nb_part) * tab_nb_seg[1]/2) - radians(ec)/2) + pi/2 + radians(ec)))
-            s.append(sin(i*(pi/((nb_part) * tab_nb_seg[1]/2) - radians(ec)/2) + pi/2 + radians(ec)))
-
-        bgl.glColor4f(1.0, 1.0, 1.0, 1.0)
-
-        for i in range(nb_part):
-
-            bgl.glPushMatrix()
-            bgl.glRotatef(i*360/nb_part,0,0,1)
-            bgl.glBegin(bgl.GL_LINE_STRIP)
-            for j in range(tab_nb_seg[1]+1):
-                bgl.glVertex2f(tab_size[1]*c[j], tab_size[1]*s[j])
-            bgl.glEnd()
-            bgl.glBegin(bgl.GL_LINE_STRIP)
-            for j in range(tab_nb_seg[1]+1):
-                bgl.glVertex2f(tab_size[2]*c[j], tab_size[2]*s[j])
-            bgl.glEnd()
-            bgl.glPopMatrix()
-
-            bgl.glPushMatrix()
-            bgl.glRotatef(i*360/nb_part - ec,0,0,1)
-            bgl.glBegin(bgl.GL_LINES)
-            bgl.glVertex2f(0,tab_size[1])
-            bgl.glVertex2f(0,tab_size[2])
-            bgl.glEnd()
-            bgl.glPopMatrix()
-            bgl.glPushMatrix()
-            bgl.glRotatef(i*360/nb_part + ec,0,0,1)
-            bgl.glBegin(bgl.GL_LINES)
-            bgl.glVertex2f(0,tab_size[1])
-            bgl.glVertex2f(0,tab_size[2])
-            bgl.glEnd()
-            bgl.glPopMatrix()
-
-        bgl.glDisable(bgl.GL_LINE_SMOOTH)
-
-        bgl.glEnable(bgl.GL_TEXTURE_2D)
-        for i in range(nb_part):
-            img = bpy.data.images[self.icons[i]]
-            img.gl_load(bgl.GL_NEAREST, bgl.GL_NEAREST)
-            # 2.77 API change
-            if bpy.app.version >= (2, 77, 0):
-                texture1 = img.bindcode[0]
-            else:
-                texture1 = img.bindcode
-            bgl.glBindTexture(bgl.GL_TEXTURE_2D, texture1);
-            bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_MAG_FILTER, bgl.GL_LINEAR)
-            bgl.glTexParameteri(bgl.GL_TEXTURE_2D, bgl.GL_TEXTURE_MIN_FILTER, bgl.GL_LINEAR)
-
-            bgl.glPushMatrix()
-            bgl.glRotatef(-360/(2*nb_part) - i*360/nb_part,0,0,1)
-            bgl.glTranslatef(0, (tab_size[1] + tab_size[2])/2,0)
-            bgl.glBegin(bgl.GL_QUADS)
-            bgl.glTexCoord2d(0,0)
-            bgl.glVertex2f(-15, -15)
-            bgl.glTexCoord2d(0,1)
-            bgl.glVertex2f(-15, 15)
-            bgl.glTexCoord2d(1,1)
-            bgl.glVertex2f(15, 15)
-            bgl.glTexCoord2d(1,0)
-            bgl.glVertex2f(15, -15)
-            bgl.glEnd()
-            bgl.glPopMatrix()
-        bgl.glDisable(bgl.GL_TEXTURE_2D)
-        bgl.glPopMatrix()
-
-        if self.draw_angle != 0:
-            font_id = 0
-            blf.size(font_id, 20, 72)
-            blf.position(font_id, self.center.x - blf.dimensions(font_id,self.bfl_print[0])[0]/2, self.center.y + 5 + tab_size[0], 0)
-            blf.draw(font_id, self.bfl_print[0])
-            blf.position(font_id, self.center.x - blf.dimensions(font_id,self.bfl_print[1])[0]/2, self.center.y - 5 - tab_size[0]-blf.dimensions(font_id,self.bfl_print[1])[1], 0)
-            blf.draw(font_id, self.bfl_print[1])
-    else:
-        bgl.glEnable(bgl.GL_POINT_SMOOTH)
-        bgl.glPointSize(5)
-        if len(self.tab_point) >=2:
-            bgl.glColor4f(1.0, 0.0, 0.0, 1.0)
-            bgl.glBegin(bgl.GL_POINTS)
-            bgl.glVertex2f(self.tab_point[0].x, self.tab_point[0].y)
-            bgl.glVertex2f(self.tab_point[1].x, self.tab_point[1].y)
-            bgl.glEnd()
-            bgl.glBegin(bgl.GL_LINES)
-            bgl.glVertex2f(self.tab_point[0].x, self.tab_point[0].y)
-            bgl.glVertex2f(self.tab_point[1].x, self.tab_point[1].y)
-            bgl.glEnd()
-        if len(self.tab_point) == 4:
-            bgl.glColor4f(0.0, 0.0, 1.0, 1.0)
-            bgl.glBegin(bgl.GL_POINTS)
-            bgl.glVertex2f(self.tab_point[2].x, self.tab_point[2].y)
-            bgl.glVertex2f(self.tab_point[3].x, self.tab_point[3].y)
-            bgl.glEnd()
-            bgl.glBegin(bgl.GL_LINES)
-            bgl.glVertex2f(self.tab_point[2].x, self.tab_point[2].y)
-            bgl.glVertex2f(self.tab_point[3].x, self.tab_point[3].y)
-            bgl.glEnd()
-
-    #reinit value
-    bgl.glDisable(bgl.GL_POINT_SMOOTH)
-    bgl.glPointSize(1)
-    bgl.glLineWidth(1)
-    bgl.glDisable(bgl.GL_BLEND)
-    bgl.glColor4f(0.0, 0.0, 0.0, 1.0)
-
-##############################################   Action ########################################################
+################################# Action ######################################
 def widget_action(self, context, event, brush):
     vec_act = Vector((event.mouse_region_x,event.mouse_region_y)) - self.first_mouse
     reinit_fm = True
 
     # cercle du milieu
-    if self.center_dist <= tab_size[0]:
-        self.center += vec_act  # modifie le centre du widget par celui du clic-souris
-        # et change l'origine de la texture pourles rotations futurs!
+    if self.center_dist <= tab_size[0]:                                         # modifie le centre du widget par celui du clic-souris
+        self.center += vec_act                                                  # et change l'origine de la texture pour les rotations futurs!
         self.origine -= div_v2v2(rotate_point(vec_act,-degrees(brush.texture_slot.angle)),self.scale)
 
     # entre les deux cercles
     if tab_size[0] <  self.center_dist <= tab_size[1]:
-        self.center += vec_act          # chgt du centre du widget
-        brush.stencil_pos += vec_act    # donc deplacement du stencil
+        self.center += vec_act                                                  # chgt du centre du widget
+        brush.stencil_pos += vec_act                                            # donc deplacement du stencil
 
     # cercle des boutons
     if tab_size[1] < self.center_dist <= tab_size[2]:
-        vec_init = self.first_mouse - self.center   # deplace le vecteur initial  au centre du widget
+        vec_init = self.first_mouse - self.center                               # deplace le vecteur initial  au centre du widget
         vec_rot =  Vector((event.mouse_region_x,event.mouse_region_y)) - self.center # creer un vecteur qui tourne sur le widget
-        man_angle = vec_rot.angle_signed(vec_init)  # angle entre vecteur initial et le vecteur qui tourne
+        man_angle = vec_rot.angle_signed(vec_init)                              # angle entre vecteur initial et le vecteur qui tourne
 
         center_dist = (Vector((event.mouse_region_x,event.mouse_region_y))-self.center).length # longueur du vecteur tournant
         if center_dist > tab_size[2] and abs(degrees(man_angle)) < 5:
@@ -185,47 +53,56 @@ def widget_action(self, context, event, brush):
 
         self.draw_angle += man_angle
 
-        if self.part == 0: #Rotation
-            final_angle = (brush.texture_slot.angle + man_angle) # raisonnement bizarre!!!
-            final_angle %=2*pi                                 # clampage selon les radians
-            brush.texture_slot.angle = final_angle            # applique la rotation
+        if self.part == 0:                                                      # Rotation
+            final_angle = (brush.texture_slot.angle + man_angle)                # raisonnement bizarre!!!
+            final_angle %=2*pi                                                  # clampage selon les radians
+            brush.texture_slot.angle = final_angle                              # applique la rotation
 
-        if self.part == 1:                  # Echelle Stencil XY
+        if self.part == 1:                                                      # Echelle stencil XY
             self.scale *= 1+man_angle
-        if self.part == 2:                  # Echelle Stencil selon X
+
+        if self.part == 2:                                                      # Echelle stencil selon X
             self.scale.x *= 1+man_angle
-        if self.part == 3:                  # Echelle Stencil selon Y
+
+        if self.part == 3:                                                      # Echelle stencil selon Y
             self.scale.y *= 1+man_angle
 
-        self.scale = clamp_v(0.01, self.scale, 50)    # clampage de la mise à l'echelle max
-        brush.stencil_dimension = mul_v2v2(self.img_size, self.scale)   # changement de la dimension du stencil aussi!
+        self.scale = clamp_v(0.01, self.scale, 50)                              # clampage de la mise à l'echelle max
+        brush.stencil_dimension = mul_v2v2(self.img_size, self.scale)           # changement de la dimension du stencil aussi!
 
-        if self.part == 4 :                 # Echelle Texture selon XY
+        if self.part == 4 :                                                     # Echelle Texture selon XY
             brush.texture_slot.scale =  Vector((brush.texture_slot.scale.x*(1+man_angle), brush.texture_slot.scale.y*(1+man_angle), 1.0))
-        if self.part == 5:                  # Echelle Texture selon X
+
+        if self.part == 5:                                                      # Echelle Texture selon X
             brush.texture_slot.scale =  Vector((brush.texture_slot.scale.x*(1+man_angle), brush.texture_slot.scale.y, 1.0))
-        if self.part == 6:                  # Echelle Texture selon Y
+
+        if self.part == 6:                                                      # Echelle Texture selon Y
             brush.texture_slot.scale =  Vector((brush.texture_slot.scale.x, brush.texture_slot.scale.y*(1+man_angle), 1.0))
 
-        brush.texture_slot.scale = clamp_v(0.1,brush.texture_slot.scale,100).to_3d() #chgt de l'echelle de la texture
+        brush.texture_slot.scale = keep_z(clamp_v(0.1,brush.texture_slot.scale,100), brush.texture_slot.scale.z) #chgt de l'echelle de la texture
 
-        if self.part == 7:                 # Decalage texture selon X
+        if self.part == 7:                                                      # Decalage texture selon X
             brush.texture_slot.offset -=  Vector((man_angle, 0, 0.0))
-        if self.part == 8:                 # Decalage texture selon Y
+
+        if self.part == 8:                                                      # Decalage texture selon Y
             brush.texture_slot.offset -=  Vector((0, man_angle, 0.0))
 
-        brush.texture_slot.offset = clamp_v(-10,brush.texture_slot.offset,10).to_3d() # chgt du décalage de la texture
+        # chgt du décalage de la texture
+        brush.texture_slot.offset = clamp_v(-10,brush.texture_slot.offset,10).to_3d()
 
-        if self.part == 9:                # Opacité
-            brush.texture_overlay_alpha -= degrees(man_angle)
-            brush.texture_overlay_alpha = clamp(0, brush.texture_overlay_alpha, 50)  # Chgt de l'opacité clampée
+        if self.part == 9:                                                      # Opacité
+            self.alpha_acc = max(0.0, min(99.0, getattr(self, 'alpha_acc', float(brush.texture_overlay_alpha)) - degrees(man_angle)))
+            brush.texture_overlay_alpha = int(round(self.alpha_acc))   # propriete entiere depuis Blender 5.x
+            # Chgt de l'opacité clampée
+            brush.texture_overlay_alpha = int(round(clamp(0, brush.texture_overlay_alpha, 99)))
 
-        print_action_value(self, context, brush)      # ecriture des infos dans le widget
+        print_action_value(self, context, brush)                                # écriture des valeurs dans le widget
 
-    if reinit_fm:                #Re-initiation si fin du mouvement souris
-            self.first_mouse = Vector((event.mouse_region_x,event.mouse_region_y))   # Chgt du clic-départ de la souris
+    if reinit_fm:                                                               # Re-initiation si fin du mouvement souris
+        self.first_mouse = Vector((event.mouse_region_x,event.mouse_region_y))  # Chgt du clic-départ de la souris
 
-################################################ Action Numpad #################################################
+
+############################### Action Numpad #################################
 def widget_action_numpad(self, context, event, brush):
     func_key_val(self, context, event)
     if float(self.key_val) != 0:
@@ -240,6 +117,7 @@ def widget_action_numpad(self, context, event, brush):
             self.init_uvscale = brush.texture_slot.scale.copy()
             self.uvoffset = brush.texture_slot.offset.copy()
             self.alpha = brush.texture_overlay_alpha
+            self.alpha_acc = float(brush.texture_overlay_alpha)
 
         self.draw_angle = 0.00001
 
@@ -265,7 +143,7 @@ def widget_action_numpad(self, context, event, brush):
         if self.part == 6:
             brush.texture_slot.scale =  Vector((self.init_uvscale.x, self.init_uvscale.y*float(self.key_val), 1.0))
 
-        brush.texture_slot.scale = clamp_v(0.1,brush.texture_slot.scale,100).to_3d()
+        brush.texture_slot.scale = keep_z(clamp_v(0.1,brush.texture_slot.scale,100), brush.texture_slot.scale.z)
 
         if self.part == 7:
             brush.texture_slot.offset = self.uvoffset + Vector((float(self.key_val), 0, 0.0))
@@ -275,12 +153,12 @@ def widget_action_numpad(self, context, event, brush):
         brush.texture_slot.offset = clamp_v(-10,brush.texture_slot.offset,10).to_3d()
 
         if self.part == 9: #Opacity
-            brush.texture_overlay_alpha = self.alpha + float(self.key_val)
-            brush.texture_overlay_alpha = clamp(0, brush.texture_overlay_alpha, 50)
+            brush.texture_overlay_alpha = int(round(self.alpha + float(self.key_val)))
+            brush.texture_overlay_alpha = int(round(clamp(0, brush.texture_overlay_alpha, 50)))
 
         print_action_value(self, context, brush)
 
-################################################ Clear the value   #############################################
+############################## Effacer les valeurs ############################
 def clear_value(self, context, event, brush):
     self.first_mouse = Vector((event.mouse_region_x,event.mouse_region_y))
     self.center_dist = (self.first_mouse-self.center).length
@@ -321,7 +199,7 @@ def clear_value(self, context, event, brush):
         if self.part == 9:
             brush.texture_overlay_alpha = 50
 
-######################################## Print value ###########################################################
+############################ Valeurs écrites ##################################
 def print_action_value(self, context, brush):
     if self.part == 0:
         self.bfl_print = ["Rotation", '%.1f' % degrees(brush.texture_slot.angle) + '°']
@@ -344,8 +222,9 @@ def print_action_value(self, context, brush):
     if self.part == 9:
         self.bfl_print = ["Opacity", ('%.0f' % brush.texture_overlay_alpha) + "%"]
 
-######################################  Usefull Function   #####################################################
 
+
+############################## Fonctions utiles ###############################
 def rotate_point(p, angle):
     s = sin(radians(angle));
     c = cos(radians(angle));
@@ -365,37 +244,12 @@ def find_part(self):
 
 
 def load_icon():
-    tmp_path = ''
-
-    for path in sys.path:
-        if path.endswith("addons"):
-            if path.count('/') > 0:
-                slash = '/'
-            else:
-                slash = '\\'
-            path = path + slash + "stencil_widget" + slash
-            if os.path.exists(path):
-                tmp_path = path
-
-    icons = []
-    if tmp_path:
-        path = tmp_path + slash + "icons" + slash
-        for i in range(1, nb_part+1):
-            try:
-                #print(path + str(i) + ".png")
-                bpy.data.images.load(path + str(i) + ".png")
-                icons.append(str(i) + ".png")
-            except:
-                print('Erreur Icons')
-    else:
-        print("Don't find the icons")
-
-    return icons
+    """Charge les icones des boutons. Renvoie (images, textures)."""
+    return widget_draw.load_icons()
 
 def remove_icon(icons):
-        for img in icons:
-            bpy.data.images[img].user_clear()
-            bpy.data.images.remove(bpy.data.images[img])
+    widget_draw.free_icons(icons)
+
 
 def func_key_val(self, context, event):
     if event.type in  key_list:
@@ -432,162 +286,211 @@ def div_v2v2(v1,v2):                  # divisin de vecteurs
     return Vector((v1.x / v2.x, v1.y / v2.y))
 
 
-#####################################################   Main Class ################################################
-class Stencil_Widget(bpy.types.Operator):
+
+
+########################   MAIN CLASS #########################################
+class StencilWidget(Operator):
+
     bl_idname = "brush.stencil_widget"
-    bl_label = "Stencil Widget"
+    bl_label = "Stencil Widget for Brush"
 
-    _handle_draw = None
-    lmb = False                       # clic bouton gauche
+    _handle_draw = None                 # Getionnaire de dessin du widget
+    lmb = False                         # aucun clic du bouton-gauche de la souris
+    first_key_val = True                # existe une valeur de la 1ere touche
+    key_val = '+0'                      # valeur de la 1ere touche
+    intuitive_scale = False             # par défaut non utilisation du mode intuitif
+    #------------------------------------------------------------------------
+    origine = Vector((0,0))             # ORIGINE 2D
+    center = Vector((-1,-1))            # centre (x,y) du widget
+    center_dist = 0                     # distance au centre du widget par defaut
+    draw_angle = 0                      # angle d'inclinaison du widget par défaut
+    #------------------------------------------------------------------------
+    value = []                          # valeurs
+    img_size = Vector((256,256))        # taille du stencil : 256 x 256 px
+    scale = Vector((1,1))               # échelle 1 (x,y)
+    icons = []                          # listes des icones des boutons
+    icon_textures = []                  # textures GPU des icones
+    bfl_print = ['', '']                # texte affiche au centre pendant l'action
+    #------------------------------------------------------------------------
+    tab_point = []                      # liste des points des clics souris
 
-    origine = Vector((0,0))           # REPERE
-    center = Vector((-1,-1))          # centre x & y
-
-    center_dist = 0                   # distance au centre
-    draw_angle = 0                    # angle
-    value = []                        # valeurs
-    img_size = Vector((256,256))      # Taille x & y Mask
-    scale = Vector((1,1))             # zoom x & y
-    icons = []                        # tableau d'icone
-
-    tab_point = []                    # tableau de points
-
-    key_val = '+0'
-    first_key_val = True
-    intuitive_scale = False           # si on ne affiche pas la texture
 
     @classmethod
-    def poll(cls, context):
+    def poll(cls, context):                                                     # condition: être en vue3D et avoir une texture pour le pinceau.
         brush = find_brush(context)
-        return context.region.type == 'WINDOW' and brush.texture_slot.texture
+        return (brush is not None and context.region is not None
+                and context.region.type == 'WINDOW' and brush.texture_slot.texture is not None)
 
+    # GERER LES EVENTS LIES AUX CLAVIER ET SOURIS
     def modal(self, context, event):
-        context.area.tag_redraw()
+        try:
+            return StencilWidget._modal(self, context, event)
+        except Exception:
+            # Une erreur ne doit jamais laisser un dessin orphelin : on nettoie et on annule.
+            import traceback
+            traceback.print_exc()
+            widget_draw.remove_handle("stencil")
+            try:
+                self.icon_textures = []
+                remove_icon(self.icons)
+            except Exception:
+                pass
+            if context.area:
+                context.area.tag_redraw()
+            return {'CANCELLED'}
+
+    def _modal(self, context, event):
+        if context.area:
+            context.area.tag_redraw()
         brush = find_brush(context)
-        exit = False # si le curseur-souris est hors du widget
+        exit = False                                                            # Par defaut, on suppose que le clic ne sera pas hors du widget
 
-        if not self.intuitive_scale:                       # use of buttons
-            if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
-                # Enregistrement du premier clic souris!
+#-------------------------------------------------------------------------------
+        # A - utilisation du boutons 1 à 10 du widget
+        if not self.intuitive_scale:
+            if event.type == 'LEFTMOUSE' and event.value == 'PRESS':            # Enregistrement du premier clic souris!
                 self.first_mouse = Vector((event.mouse_region_x,event.mouse_region_y))
-                # distance du clic-souris au centre du widget
-                self.center_dist = (self.first_mouse-self.center).length
+                self.center_dist = (self.first_mouse-self.center).length        # distance du clic-souris au centre du widget
 
-                if self.center_dist > tab_size[2] + 10:
-                    exit = True # click hors widget
+                if self.center_dist > tab_size[2] + 10: exit = True             # si clic hors du widget, on annule le widget
 
-                self.part = find_part(self) # debut de l'action bouton
+                self.part = find_part(self)                                     # sinon trouver le boutons cliqué?
 
-                if self.part == 10: # click to pass in intuitive mode
-                    self.intuitive_scale = True
+                if self.part == 10: self.intuitive_scale = True                 # si c'est le bouton 10, passage au mode intuitif
 
                 self.key_val = '+0'
-                first_key_val = True           # memorise le clic touche
-                self.lmb = True                # memorise le clic gauche
+                first_key_val = True                                            # on arme la 1ere touche de valeur
+                self.lmb = True                                                 # on mémorise le clic-gauche
 
             if event.type == 'MOUSEMOVE' and self.lmb:
-                widget_action(self, context, event, brush)    #le mouvement de souris lance les functions boutons du widget
+                widget_action(self, context, event, brush)                      # si on glisse le clic-souris c'est qu'on déplace le widget
 
-            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
-                self.draw_angle = 0
-                self.lmb = False     # fin du clic deplt du clic-souris
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':          # si on lache le clic-gauche c'est que c'est un clic simple
+                self.draw_angle = 0                                             # on ré-initie l'angle de rotation du widget
+                self.lmb = False                                                # et c'est la fin du clic gauche de la souris
 
-            # s'il ne s'agit que de touches-claviers de chiffres!
+
+# ------------------------------------------------------------------------------
+            # s'il ne s'agit que de touches du clavier numérique!
             if event.type in (key_list + key_sign) and event.value == 'PRESS':
                 widget_action_numpad(self, context, event, brush)
-
+#-------------------------------------------------------------------------------
             # s'il s'agit de la touche d'entrer de fonctions
             if event.type in ['RET', 'NUMPAD_ENTER'] and event.value == 'PRESS':
                 self.key_val = '+0'
                 self.draw_angle = 0
-                self.first_key_val = True        # memorise le clic touche
-
+                self.first_key_val = True                                       # mémorise la touche du clavier
+#-------------------------------------------------------------------------------
             # s'il s'agit de la touche C
             # réintie les valeurs par défaut
             if event.type == 'C' and event.value == 'PRESS':
                 clear_value(self, context, event, brush)
-        else:                                               # Scale Intuitive mode
+
+
+
+#-------------------------------------------------------------------------------
+        # B - utilisation du boutons 11 pour dessiner des vecteurs 2D bleu et rouge
+        else:
             if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
-                self.lmb = True          #clic bouton gauche souris
-                # ajoute positions du clic souris de départ + clic arrivée temporaire
-                self.tab_point.append(Vector((event.mouse_region_x,event.mouse_region_y)))
-                # ajoute positions du clic arrivée temporaire donc tab_point possède deux points
-                self.tab_point.append(Vector((event.mouse_region_x,event.mouse_region_y)))
+                self.lmb = True                                                 # 1er clic du bouton-gauche de la souris
+                # tab_point enregistre le 1er vecteur rouge
+                v1 = (event.mouse_region_x,event.mouse_region_y)                # ajoute la positions du clic souris de départ
+                self.tab_point.append(Vector(v1))
+                v2 = (event.mouse_region_x,event.mouse_region_y)
+                self.tab_point.append(Vector(v2))                               # ajoute la positions du clic arrivée
 
-            if event.type == 'MOUSEMOVE' and self.lmb: #clic-souris tournant autour du centre
-                if len(self.tab_point) == 2: #s'il y a deux clic-souris, chgt du 2e
-                    self.tab_point[1] = Vector((event.mouse_region_x,event.mouse_region_y))
-                if len(self.tab_point) == 4: #s'il y a quatre clic-souris, chgt du 4e
-                    self.tab_point[3] = Vector((event.mouse_region_x,event.mouse_region_y))
 
-            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
-                self.lmb = False # fin de l'enregistrement souris par la "RELEASE"
-                if len(self.tab_point) >= 4:                    # si 4 points ou plus
+            if event.type == 'MOUSEMOVE' and self.lmb:                          # si le clic-souris gauche glisse, tournant autour du centre
+                eX = event.mouse_region_x
+                eY = event.mouse_region_y
+                if len(self.tab_point) == 2:                                    # s'il y a déjà deux point-souris, chgt du 2e
+                    self.tab_point[1] = Vector((eX,eY))
+                if len(self.tab_point) == 4:                                    # s'il y a déjà quatre point-souris, chgt du 4e
+                    self.tab_point[3] = Vector((eX,eY))
+
+
+            if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':          # fin de l'enregistrement souris par le relevé du bouton
+                self.lmb = False
+                if len(self.tab_point) >= 4:                                    # s'il y a au moins 4 points
                     v1 = self.tab_point[1] - self.tab_point[0]
                     v2 = self.tab_point[3] - self.tab_point[2]
+                    # modif de la proportion grace à x uniquement
                     if v2.x != 0:
-                        # modif de la proportion selon x
-                        propx =   v1.x/v2.x          # Proportion selon X
-                        self.scale *= abs(propx)     # chgt de l'echelle selon x de l'image
-                        brush.stencil_dimension *= abs(propx) # Echelle du stencil selon propx
-
-                        self.tab_point = []       # on vide les points de clics
-                        self.intuitive_scale = False  # on stope la mise à l'echelle intuitive
+                        propx = v1.x / v2.x
+                        self.scale *= abs(propx)                            # chgt de l'echelle selon x de l'image
+                        brush.stencil_dimension *= abs(propx)                   # Echelle du stencil selon propx
+                        self.tab_point = []                                     # on vide les points des clics
+                        self.intuitive_scale = False                            # on ré-initie le mode intuitif au defaut
                     else:
                         print('You must draw two lines with your cursor, please')
 
-        # chgt de la position du stencil
-        # position x/y du centre de l'ecran
+
+#-------------------------------------------------------------------------------
+        # déplacement de la position du stencil (la position (x,y) du widget au repère de l'écran)
         brush.stencil_pos = self.center + rotate_point(mul_v2v2(self.origine,self.scale), degrees(brush.texture_slot.angle))
 
-        ret = 'RUNNING_MODAL'
+        ret = 'RUNNING_MODAL'                                                   # poursuite des clics de la fonction intuitive
 
+
+################################ Arrêt du widget ###############################
         if event.type in ['RIGHTMOUSE','Q'] and event.value == 'PRESS' or exit:
-            global tab_first_time
+            global tab_first_time                                               # initialisation du tab_first_time
             for i in range(len(tab_first_time)):
                 if tab_first_time[i][0] == brush:
                     tab_first_time[i][1] = Vector((brush.stencil_pos.x,brush.stencil_pos.y)) - self.center
                     tab_first_time[i][2] = degrees(brush.texture_slot.angle)
                     tab_first_time[i][3] = self.scale
-            remove_icon(self.icons)
-            self.tab_point = []
-            bpy.types.SpaceView3D.draw_handler_remove(self._handle_draw, 'WINDOW')
-            ret = 'FINISHED'
+
+            self.icon_textures = []
+            remove_icon(self.icons)                                             # effacage des icones des boutons
+            self.tab_point = []                                                 # effacage des points
+            widget_draw.remove_handle("stencil")        # effacage du modal
+            ret = 'FINISHED'                                                    # fin du modal
 
         return {ret}
 
+    # EXECUTION AVEC MODALS -> INVOKE()) toujours en {'RUNNING_MODAL'}
     def invoke(self, context, event):
         brush = find_brush(context)
-        brush.texture_overlay_alpha = clamp(0, brush.texture_overlay_alpha, 50)
+        brush.texture_overlay_alpha = int(round(clamp(0, brush.texture_overlay_alpha, 50)))
+        bX = brush.stencil_pos.x            # position x du stencil
+        bY = brush.stencil_pos.y            # position y du stencil
+        sX = brush.stencil_dimension.x      # largeur x du stencil
+        sY = brush.stencil_dimension.y      # hauteur y du stencil
+        bA = brush.texture_slot.angle       # angle de la texture du stencil
+        img = brush.texture_slot.texture.image
 
+        # transformation en vecteur de la taille et de l'échelle de l'image du stencil
         try:
-            ratio = brush.texture_slot.texture.image.size[1]/brush.texture_slot.texture.image.size[0]
+            ratio = img.size[1]/img.size[0]
             self.img_size = Vector((256,256*ratio))
         except:
             self.img_size = Vector((256, 256))
+        self.scale = Vector((sX/self.img_size.x, sY/self.img_size.y))
 
-        self.scale = Vector((brush.stencil_dimension.x/self.img_size.x,brush.stencil_dimension.y/self.img_size.y))
 
-        global tab_first_time
+        #-----------------------------------------------------------------------# initialisation des variables
         first_time = True
+        global tab_first_time
         for b, c, a, s in tab_first_time:
             if b == brush:
-                self.center = Vector((brush.stencil_pos.x,brush.stencil_pos.y)) - mul_v2v2(rotate_point(c, degrees(brush.texture_slot.angle) - a), div_v2v2(self.scale,s))
+                deplt = mul_v2v2(rotate_point(c,degrees(bA)-a),div_v2v2(self.scale,s))
+                self.center = Vector((bX,bY)) - deplt
                 first_time = False
+        if first_time:                                                          # premier emploi:
+            self.center = Vector((bX,bY))                                       # le clic devient le center du widget
+            self.origine = Vector((0,0))                                         # initialisation de l'origine du widget
+            tab_first_time.append([brush,Vector((bX,bY)),degrees(bA),self.scale])# enregistrement de la situation avec 'tab_first_time'
+        else:                                                                   # sinon mise à jour simplement du vecteur 'Origine'
+            self.origine = div_v2v2(rotate_point(Vector((bX,bY)) - self.center, -degrees(bA)), self.scale)
 
-        if first_time:
-            self.center = Vector((brush.stencil_pos.x,brush.stencil_pos.y))
-            self.origine = Vector((0,0))
+        self.icons, self.icon_textures = load_icon()
+        widget_draw.set_icons("stencil", self.icons)                                                # chargt des icones
+        self.tab_point = []                                                     # init des point de clics
+        #-----------------------------------------------------------------------
 
-            tab_first_time.append([brush,Vector((brush.stencil_pos.x,brush.stencil_pos.y)),degrees(brush.texture_slot.angle),self.scale])
-        else:
-            self.origine = div_v2v2(rotate_point(Vector((brush.stencil_pos.x,brush.stencil_pos.y)) - self.center, -degrees(brush.texture_slot.angle)), self.scale)
-
-        self.icons = load_icon()
-        self.tab_point = []
-
-        args = (self, context)
-        self._handle_draw = bpy.types.SpaceView3D.draw_handler_add(draw_callback_px, args, 'WINDOW', 'POST_PIXEL')
-        context.window_manager.modal_handler_add(self)
+        args = (draw_callback_px, (self, context), 'WINDOW', 'POST_PIXEL')
+        self._handle_draw = widget_draw.add_handle("stencil", args[0], args[1])                  # ajout de la fnc de dessin du widget à la class
+        context.window_manager.modal_handler_add(self)                          # ajout du modal au gestionnaire de fenêtres
 
         return {'RUNNING_MODAL'}
