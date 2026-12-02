@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "stencil_widget"
-version = "2.1.1"
+version = "2.2.0"
 name = "Stencil Widget"
 tagline = "Widget to move, rotate and scale the brush stencil"
 maintainer = "Patrick"
@@ -20,4 +20,12 @@ license = [
 
 [build]
 paths_exclude_pattern = [
+  "__pycache__/",
+  "/.git/",
+  "/.vscode/",
+  "/_backup_pre_5x/",
+  "/download/",
+  "/CLAUDE.md",
+  "/.gitignore",
+  "*.json",
 ]
