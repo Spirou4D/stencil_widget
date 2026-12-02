@@ -30,13 +30,13 @@ You can with buttons and/or numeric keyboard:
 11- scale precisely with two mesurements on your texture and object.
 
 # Shortcuts:
-Select your texture to:
+For Texture or Mask choose your texture and change to Stencil mode :
 
-Texture Painting Slot => Ctrl + Shift + Q
+Default for texture painting => Ctrl + Shift + Q
 
 or
 
-Mask Texture Painting Slot => Shift + Alt + Q
+Default for mask texture => Shift + Alt + Q
 
 (Warning to your keyboard Encoding, please!)
 
